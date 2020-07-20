@@ -20,7 +20,8 @@ library
         exposed-modules: Control.Monad.Uart
         other-modules: Control.Monad.Trans.Uart,
                        Control.Monad.Uart.Class
-        build-depends: clash-prelude
+        build-depends: clash-prelude,
+                       mtl
         default-extensions: NoImplicitPrelude
         default-language: Haskell2010
         ghc-options: -Wall -fno-worker-wrapper -fexpose-all-unfoldings

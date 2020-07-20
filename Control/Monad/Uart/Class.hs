@@ -3,6 +3,8 @@ module Control.Monad.Uart.Class
   ) where
 
 import Clash.Prelude
+import Control.Monad.Trans.Uart (UartT)
+import qualified Control.Monad.Trans.Uart as U (read, status, write)
 
 type Byte = BitVector 8
 type Rx = Bit
@@ -16,3 +18,7 @@ class Monad m => MonadUart m where
   status :: m Status
   write :: Byte -> m ()
   
+instance Monad m => MonadUart (UartT m) where
+  read = U.read
+  status = U.status
+  write = U.write
