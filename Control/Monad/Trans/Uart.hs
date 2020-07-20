@@ -6,17 +6,35 @@ module Control.Monad.Trans.Uart
     UartT(..)
   ) where
 
+import Control.Monad.Mealy
+
 type Rx = Bit
 type Tx = Bit
 
+data Status = Busy | Idle
+  deriving (NFDataX, Generic)
+
 data UartS = UartS
   { 
+  } deriving (NFDataX, Generic)
 
-newtype UartT m o = UartT { runUartT :: MealyT Rx UartS m (Tx, o) }
+mkUartS :: UartS
+mkUartS = undefined
+
+newtype UartT m o = UartT { unUartT :: MealyT Rx UartS m (Tx, o) }
+  deriving newtype ( Functor, Applicative, Monad
+                   , MonadReader Rx
+                   , MonadState UartS
+                   , MonadFix
+                   )
 
 type Uart o = UartT Identity o
 
-runUart :: Uart o -> 
+runUartT :: UartS -> Rx -> UartT m o -> m (UartS, (Tx, o))
+runUartT s i m = runMealyT (unUartT m) s i
 
-instance MonadTras UartT where
-  lift = undefined
+runUart :: UartS -> Rx -> Uart o -> (UartS, (Tx, o))
+runUart s i = runIdentity . runUartT s i 
+
+instance MonadTrans UartT where
+  lift = UartT . lift . lift

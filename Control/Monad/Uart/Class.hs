@@ -4,14 +4,7 @@ module Control.Monad.Uart.Class
 
 import Clash.Prelude
 import Control.Monad.Trans.Uart (UartT)
-import qualified Control.Monad.Trans.Uart as U (read, status, write)
-
-type Byte = BitVector 8
-type Rx = Bit
-type Tx = Bit
-
-data Status = Busy | Idle
-  deriving (NFDataX, Generic)
+import qualified Control.Monad.Trans.Uart as U (read, status, write, Byte, Rx, Tx, Status)
 
 class Monad m => MonadUart m where
   read :: m Byte
@@ -22,3 +15,8 @@ instance Monad m => MonadUart (UartT m) where
   read = U.read
   status = U.status
   write = U.write
+
+instance MonadUart m => MonadUart (MealyT i s m) where
+  read = T.lift read
+  status = T.lift status
+  write = T.lift write
