@@ -7,9 +7,7 @@ module Control.Monad.Trans.Uart
   ) where
 
 import Control.Monad.Mealy
-
-type Rx = Bit
-type Tx = Bit
+import Control.Monad.Internal.Uart
 
 data Status = Busy | Idle
   deriving (NFDataX, Generic)
