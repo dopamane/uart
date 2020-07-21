@@ -38,6 +38,40 @@ mkUartRx = UartRx
   , _rxSmpl = 0
   } 
 
+uartRx :: MealyT Rx (F.Fsm 4 UartRx) m (Maybe Byte)
+uartRx = do
+  (rxStatus, rxByte) <- F.fsm $ rxIdle :> rxStart :> rxRecv :> rxStop :> Nil
+  return $ guard F.isDone $> rxByte
+  where
+    rxIdle = do
+      rxLow <- asks (== low)
+      when rxLow $ rxSmpl .= 1
+      return . (,0) $ if rxLow
+        then F.Done
+        else F.Busy
+    rxStart = do
+      rxLow <- asks (== low)
+      done <- zoom rxSmpl $ countUp 312
+      return . (,0) $ if done
+        then if rxLow
+          then F.Done
+          else F.Goto 0
+        else F.Busy
+    rxRecv = do
+      smplDone <- zoom rxSmpl $ countUp maxBound
+      if smplDone
+        then do
+          i <- ask
+          maybe (F.Busy, 0) (const (F.Done, 0)) <$> zoom rxBuf (bufferL i)
+        else return (F.Busy, 0)
+    rxStop = do
+      smplDone <- zoom rxSmpl $ countUp maxBound
+      b <- uses rxBuf (v2bv . getBufferL)
+      return . (,b) $ if smplDone
+        then F.Done
+        else F.Busy
+  
+
 data UartTxRx = UartTxRx
   { _tx :: F.Fsm 2 UartTx
   , _rx :: F.Fsm 4 UartRx
