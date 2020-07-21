@@ -19,9 +19,15 @@ extra-source-files:  CHANGELOG.md, README.md
 library
         exposed-modules: Control.Monad.Uart
         other-modules: Control.Monad.Trans.Uart,
-                       Control.Monad.Uart.Class
+                       Control.Monad.Uart.Class,
+                       Control.Monad.Internal.Uart
         build-depends: clash-prelude,
-                       mtl
+                       mtl,
+                       lens,
+                       vibe,
+                       fsm,
+                       mealy,
+                       base
         default-extensions: NoImplicitPrelude
         default-language: Haskell2010
         ghc-options: -Wall -fno-worker-wrapper -fexpose-all-unfoldings

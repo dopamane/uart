@@ -1,10 +1,17 @@
-{-# LANGUAGE DeriveGeneric  #-}
-{-# LANGUAGE DeriveAnyClass #-}
+{-# LANGUAGE DeriveGeneric   #-}
+{-# LANGUAGE DeriveAnyClass  #-}
+{-# LANGUAGE TemplateHaskell #-}
+{-# LANGUAGE DataKinds       #-}
+{-# LANGUAGE TupleSections   #-}
 module Control.Monad.Internal.Uart where
 
 import Clash.Prelude
-import Control.Lens
+import Control.Lens hiding (Index, (:>))
+import Control.Monad.Mealy
+import Control.Monad.Reader
+import Data.Functor (($>))
 import Vibe.Buffer
+import Vibe.Counter (countUp)
 import qualified Control.Fsm as F
 
 type Byte = BitVector 8
@@ -41,7 +48,7 @@ mkUartRx = UartRx
 uartRx :: MealyT Rx (F.Fsm 4 UartRx) m (Maybe Byte)
 uartRx = do
   (rxStatus, rxByte) <- F.fsm $ rxIdle :> rxStart :> rxRecv :> rxStop :> Nil
-  return $ guard F.isDone $> rxByte
+  return $ guard (F.isDone rxStatus) $> rxByte
   where
     rxIdle = do
       rxLow <- asks (== low)
@@ -70,8 +77,7 @@ uartRx = do
       return . (,b) $ if smplDone
         then F.Done
         else F.Busy
-  
-
+{-  
 data UartTxRx = UartTxRx
   { _tx :: F.Fsm 2 UartTx
   , _rx :: F.Fsm 4 UartRx
@@ -109,3 +115,4 @@ mkUartPeripheral = UartPeripheral
   , _recv = 0
   , _uartState = mkUartState
   }
+-}
