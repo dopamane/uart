@@ -9,7 +9,6 @@ import Clash.Prelude
 import Control.Lens hiding (Index, (:>))
 import Control.Monad.Mealy
 import Control.Monad.Reader
-import Data.Functor (($>))
 import Vibe.Buffer
 import Vibe.Counter (countUp)
 import qualified Control.Fsm as F
@@ -21,6 +20,7 @@ type Tx = Bit
 data Status = Busy | Idle
   deriving (NFDataX, Generic)
 
+-- Transmitter
 data UartTx = UartTx
   { _txBuf :: SerializerR 10 Bit
   , _txClk :: Index 625 -- 19200 baud
@@ -33,6 +33,28 @@ mkUartTx = UartTx
   , _txClk = 0
   }
 
+uartTx :: Monad m => Byte -> MealyT i (F.Fsm 2 UartTx) m (F.Status 2, Tx)
+uartTx txData = F.fsm $ txStart :> txSend :> Nil
+  where
+    txStart = do
+      txBuf .= setSerializerR (bv2v (mkTxBuf txData))
+      txClk .= 0
+      return (F.Done, 1)
+    txSend = do
+      txOut <- uses txBuf getR
+      clkDone <- zoom txClk $ countUp maxBound
+      if clkDone
+        then do
+          (done, _) <- zoom txBuf serializeR
+          return $ if done
+            then (F.Done, txOut)
+            else (F.Busy, txOut)
+        else return (F.Busy, txOut)
+
+mkTxBuf :: Byte -> BitVector 10
+mkTxBuf b = (1 :: BitVector 1) ++# b ++# (0 :: BitVector 1) 
+
+-- Receiver
 data UartRx = UartRx
   { _rxBuf :: BufferL 8 Bit
   , _rxSmpl :: Index 625 -- 19200 baud
@@ -45,10 +67,8 @@ mkUartRx = UartRx
   , _rxSmpl = 0
   } 
 
-uartRx :: MealyT Rx (F.Fsm 4 UartRx) m (Maybe Byte)
-uartRx = do
-  (rxStatus, rxByte) <- F.fsm $ rxIdle :> rxStart :> rxRecv :> rxStop :> Nil
-  return $ guard (F.isDone rxStatus) $> rxByte
+uartRx :: Monad m => MealyT Rx (F.Fsm 4 UartRx) m (F.Status 4, Byte)
+uartRx = F.fsm $ rxIdle :> rxStart :> rxRecv :> rxStop :> Nil
   where
     rxIdle = do
       rxLow <- asks (== low)
