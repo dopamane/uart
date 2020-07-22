@@ -7,6 +7,13 @@ module Control.Monad.Uart
     -- * The UartT monad transformer
     UartT(UartT),
     runUartT,
+    -- * State
+    UartTxRx,
+    mkUartTxRx,
+    -- * Types
+    Byte,
+    Tx,
+    Rx,
     module Control.Monad,
     module Control.Monad.Fix,
     module Control.Monad.Trans

@@ -5,7 +5,7 @@ module Control.Monad.Uart.Class
 import Clash.Prelude hiding (read)
 import Control.Monad.Mealy (MealyT)
 import Control.Monad.Trans.Uart (UartT)
-import Control.Monad.Internal.Uart (Byte, Rx, Tx)
+import Control.Monad.Internal.Uart (Byte)
 import qualified Control.Monad.Trans.Uart as U (read, write)
 import qualified Control.Monad.Trans as T (lift)
 

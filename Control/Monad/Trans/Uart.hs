@@ -1,5 +1,3 @@
-{-# LANGUAGE DerivingStrategies #-}
-{-# LANGUAGE GeneralizedNewtypeDeriving #-}
 {-# LANGUAGE TupleSections #-}
 module Control.Monad.Trans.Uart
   ( -- * The Uart Monad
@@ -10,18 +8,25 @@ module Control.Monad.Trans.Uart
     runUartT,
     -- * functions
     read,
-    write
+    write,
+    -- * State
+    U.UartTxRx,
+    U.mkUartTxRx,
+    -- * Types
+    Byte,
+    Tx,
+    Rx
   ) where
 
 import Clash.Prelude hiding (read)
 import Control.Monad.Internal.Uart (Tx, Rx, Byte, UartTxRx)
-import qualified Control.Monad.Internal.Uart as U (read, write)
+import qualified Control.Monad.Internal.Uart as U (read, write, UartTxRx, mkUartTxRx)
 import qualified Control.Monad.Mealy as M
 import qualified Control.Monad.Trans as T
-import qualified Control.Monad.Reader as R
-import qualified Control.Monad.State as S
+-- import qualified Control.Monad.Reader as R
+-- import qualified Control.Monad.State as S
 import qualified Control.Monad.Identity as I
-import qualified Control.Fsm as F
+-- import qualified Control.Fsm as F
 
 newtype UartT m o = UartT { unUartT :: M.MealyT Rx UartTxRx m (Tx, o) }
 {-

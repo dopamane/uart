@@ -3,9 +3,19 @@
 {-# LANGUAGE TemplateHaskell #-}
 {-# LANGUAGE DataKinds       #-}
 {-# LANGUAGE TupleSections   #-}
-module Control.Monad.Internal.Uart where
+module Control.Monad.Internal.Uart
+  ( Byte
+  , Rx
+  , Tx
+  , UartTxRx
+  , mkUartTxRx
+  , tx
+  , rx
+  , read
+  , write
+  ) where
 
-import Clash.Prelude
+import Clash.Prelude hiding (read)
 import Control.Lens hiding (Index, (:>))
 import Control.Monad.Mealy
 import Control.Monad.Reader
