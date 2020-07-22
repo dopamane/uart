@@ -12,5 +12,9 @@ module Control.Monad.Uart
     module Control.Monad.Trans
   ) where
 
-import Control.Monad.Uart.CLass
+import Control.Monad.Uart.Class
 import Control.Monad.Trans.Uart
+
+import Control.Monad.Trans
+import Control.Monad
+import Control.Monad.Fix

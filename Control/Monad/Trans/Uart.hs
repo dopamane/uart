@@ -1,38 +1,67 @@
+{-# LANGUAGE DerivingStrategies #-}
+{-# LANGUAGE GeneralizedNewtypeDeriving #-}
+{-# LANGUAGE TupleSections #-}
 module Control.Monad.Trans.Uart
   ( -- * The Uart Monad
     Uart,
     runUart,
     -- * The UartT monad transformer
-    UartT(..)
+    UartT(UartT),
+    runUartT,
+    -- * functions
+    read,
+    write
   ) where
 
-import Control.Monad.Mealy
-import Control.Monad.Internal.Uart
+import Clash.Prelude hiding (read)
+import Control.Monad.Internal.Uart (Tx, Rx, Byte, UartTxRx)
+import qualified Control.Monad.Internal.Uart as U (read, write)
+import qualified Control.Monad.Mealy as M
+import qualified Control.Monad.Trans as T
+import qualified Control.Monad.Reader as R
+import qualified Control.Monad.State as S
+import qualified Control.Monad.Identity as I
+import qualified Control.Fsm as F
 
-data Status = Busy | Idle
-  deriving (NFDataX, Generic)
-
-data UartS = UartS
-  { 
-  } deriving (NFDataX, Generic)
-
-mkUartS :: UartS
-mkUartS = undefined
-
-newtype UartT m o = UartT { unUartT :: MealyT Rx UartS m (Tx, o) }
+newtype UartT m o = UartT { unUartT :: M.MealyT Rx UartTxRx m (Tx, o) }
+{-
   deriving newtype ( Functor, Applicative, Monad
-                   , MonadReader Rx
-                   , MonadState UartS
-                   , MonadFix
+                   , R.MonadReader Rx
+                   , S.MonadState UartTxRx
+                   , S.MonadFix
                    )
+-}
 
-type Uart o = UartT Identity o
+instance Functor m => Functor (UartT m) where
+  fmap f (UartT m) = UartT $ (fmap.fmap) f m
 
-runUartT :: UartS -> Rx -> UartT m o -> m (UartS, (Tx, o))
-runUartT s i m = runMealyT (unUartT m) s i
+instance Monad m => Applicative (UartT m) where
+  pure a = UartT $ pure (1, a)
+  UartT mf <*> UartT ma = UartT $ do
+    (txF, f) <- mf
+    (txA, a) <- ma
+    return (txF .&. txA, f a)
 
-runUart :: UartS -> Rx -> Uart o -> (UartS, (Tx, o))
-runUart s i = runIdentity . runUartT s i 
+instance Monad m => Monad (UartT m) where
+  return a = UartT $ return (1, a)
+  UartT ma >>= mf = UartT $ do
+    (txA, a) <- ma
+    (txB, b) <- unUartT $ mf a
+    return (txA .&. txB, b)
 
-instance MonadTrans UartT where
-  lift = UartT . lift . lift
+type Uart o = UartT I.Identity o
+
+instance T.MonadTrans UartT where
+  lift ma = UartT $ fmap (1,) $ M.lift ma
+
+runUartT :: Monad m => UartTxRx -> Rx -> UartT m o -> m (UartTxRx, (Tx, o))
+runUartT s i m = M.runMealyT (unUartT m) s i
+
+runUart :: UartTxRx -> Rx -> Uart o -> (UartTxRx, (Tx, o))
+runUart s i = I.runIdentity . runUartT s i 
+
+read :: Monad m => UartT m (Maybe Byte)
+read = UartT U.read
+
+write :: Monad m => Byte -> UartT m Bool
+write b = UartT $ U.write b

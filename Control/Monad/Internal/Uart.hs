@@ -97,7 +97,7 @@ uartRx = F.fsm $ rxIdle :> rxStart :> rxRecv :> rxStop :> Nil
       return . (,b) $ if smplDone
         then F.Done
         else F.Busy
-{-  
+  
 data UartTxRx = UartTxRx
   { _tx :: F.Fsm 2 UartTx
   , _rx :: F.Fsm 4 UartRx
@@ -110,6 +110,19 @@ mkUartTxRx = UartTxRx
   , _rx = F.mkFsm mkUartRx
   }
 
+read :: Monad m => MealyT Rx UartTxRx m (Tx, Maybe Byte)
+read = do
+  (rxStatus, rxByte) <- zoom rx uartRx
+  return $ (1,) $ case rxStatus of
+    F.Done -> Just rxByte
+    _ -> Nothing
+
+write :: Monad m => Byte -> MealyT Rx UartTxRx m (Tx, Bool)
+write w = do
+  (txStatus, txOut) <- zoom tx $ uartTx w
+  return (txOut, F.isDone txStatus)
+  
+{-
 data UartState = UartState
   { _txrx :: UartTxRx
   , _hexFsm :: F.Fsm 2 Byte
