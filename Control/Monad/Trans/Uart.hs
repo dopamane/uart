@@ -16,7 +16,7 @@ module Control.Monad.Trans.Uart
     U.mkUartTxRx,
     -- * Types
     Byte,
-    Tx,
+    Tx(Tx),
     Rx
   ) where
 
@@ -63,10 +63,10 @@ type Uart a = UartT Identity a
 instance T.MonadTrans UartT where
   lift ma = UartT $ fmap (1,) $ M.lift ma
 -}
-runUartT :: Monad m => Rx -> UartTxRx -> UartT m a -> m (a, UartTxRx, Bit) 
-runUartT r s m = (\(a, s', Tx w) -> (a, s', w)) <$> runRWST (unUartT m) r s 
+runUartT :: Monad m => Rx -> UartTxRx -> UartT m a -> m (a, UartTxRx, Tx) 
+runUartT r s m = runRWST (unUartT m) r s 
 
-runUart :: Rx -> UartTxRx -> Uart a -> (a, UartTxRx, Bit)
+runUart :: Rx -> UartTxRx -> Uart a -> (a, UartTxRx, Tx)
 runUart r s = runIdentity . runUartT r s
 
 read :: Monad m => UartT m (Maybe Byte)
