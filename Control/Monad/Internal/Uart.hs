@@ -25,10 +25,29 @@ import qualified Control.Fsm as F
 
 type Byte = BitVector 8
 type Rx = Bit
-type Tx = Bit
+newtype Tx = Tx { unTx :: Bit }
+
+instance Semigroup Tx where
+  Tx x <> Tx y = Tx $ x .&. y
+
+instance Monoid Tx where
+  mempty = Tx 1
 
 data Status = Busy | Idle
   deriving (NFDataX, Generic)
+
+data TxFsm = TxStart | TxSend
+  deriving (NFDataX, Generic)
+
+data UartState = UartState
+  { _txSer :: SerializerR 10 Bit
+  , _txClk :: Index 625 -- 19200 baud
+  , _txFsm :: TxFsm
+  , _rxBuf :: BufferL 8 Bit
+  , _rxClk :: Index 625 -- 19200 baud
+  , _rxFsm :: RxFsm
+  } deriving (Generic, NFDataX)
+makeLenses ''UartState
 
 -- Transmitter
 data UartTx = UartTx
@@ -42,6 +61,19 @@ mkUartTx = UartTx
   { _txBuf = mkSerializerR $ repeat 0
   , _txClk = 0
   }
+
+uartTx :: Monad m => Byte -> RWST i UartState Tx m ()
+uartTx b = use txFsm >>= \case
+  TxStart -> do
+    txSer .= setSerializerR (bv2v (mkTxBuf b))
+    txClk .= 0
+    txFsm .= TxSend
+  TxSend -> do
+    uses txSer getR >>= tell
+    clkDone <- zoom txClk $ countUp maxBound
+    when clkDone $ do
+      (done, _)  <- zoom txSer serializeR
+      when done $ txFsm .= TxStart
 
 uartTx :: Monad m => Byte -> MealyT i (F.Fsm 2 UartTx) m (F.Status 2, Tx)
 uartTx txData = F.fsm $ txStart :> txSend :> Nil
