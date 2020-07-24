@@ -3,10 +3,11 @@
 {-# LANGUAGE TemplateHaskell #-}
 {-# LANGUAGE DataKinds       #-}
 {-# LANGUAGE TupleSections   #-}
+{-# LANGUAGE LambdaCase      #-}
 module Control.Monad.Internal.Uart
   ( Byte
   , Rx
-  , Tx
+  , Tx(..)
   , UartTxRx
   , mkUartTxRx
   , tx
@@ -17,8 +18,7 @@ module Control.Monad.Internal.Uart
 
 import Clash.Prelude hiding (read)
 import Control.Lens hiding (Index, (:>))
-import Control.Monad.Mealy
-import Control.Monad.Reader
+import Control.Monad.RWS
 import Vibe.Buffer
 import Vibe.Counter (countUp)
 import qualified Control.Fsm as F
@@ -36,19 +36,6 @@ instance Monoid Tx where
 data Status = Busy | Idle
   deriving (NFDataX, Generic)
 
-data TxFsm = TxStart | TxSend
-  deriving (NFDataX, Generic)
-
-data UartState = UartState
-  { _txSer :: SerializerR 10 Bit
-  , _txClk :: Index 625 -- 19200 baud
-  , _txFsm :: TxFsm
-  , _rxBuf :: BufferL 8 Bit
-  , _rxClk :: Index 625 -- 19200 baud
-  , _rxFsm :: RxFsm
-  } deriving (Generic, NFDataX)
-makeLenses ''UartState
-
 -- Transmitter
 data UartTx = UartTx
   { _txBuf :: SerializerR 10 Bit
@@ -62,36 +49,24 @@ mkUartTx = UartTx
   , _txClk = 0
   }
 
-uartTx :: Monad m => Byte -> RWST i UartState Tx m ()
-uartTx b = use txFsm >>= \case
-  TxStart -> do
-    txSer .= setSerializerR (bv2v (mkTxBuf b))
-    txClk .= 0
-    txFsm .= TxSend
-  TxSend -> do
-    uses txSer getR >>= tell
-    clkDone <- zoom txClk $ countUp maxBound
-    when clkDone $ do
-      (done, _)  <- zoom txSer serializeR
-      when done $ txFsm .= TxStart
-
-uartTx :: Monad m => Byte -> MealyT i (F.Fsm 2 UartTx) m (F.Status 2, Tx)
-uartTx txData = F.fsm $ txStart :> txSend :> Nil
+uartTx :: Monad m => Byte -> RWST i Tx (F.Fsm 2 UartTx) m (F.Status 2)
+uartTx txData = F.fsm_ $ txStart :> txSend :> Nil
   where
     txStart = do
       txBuf .= setSerializerR (bv2v (mkTxBuf txData))
       txClk .= 0
-      return (F.Done, 1)
+      return F.Done
     txSend = do
       txOut <- uses txBuf getR
+      tell $ Tx txOut
       clkDone <- zoom txClk $ countUp maxBound
       if clkDone
         then do
           (done, _) <- zoom txBuf serializeR
           return $ if done
-            then (F.Done, txOut)
-            else (F.Busy, txOut)
-        else return (F.Busy, txOut)
+            then F.Done
+            else F.Busy
+        else return F.Busy
 
 mkTxBuf :: Byte -> BitVector 10
 mkTxBuf b = (1 :: BitVector 1) ++# b ++# (0 :: BitVector 1) 
@@ -109,7 +84,7 @@ mkUartRx = UartRx
   , _rxSmpl = 0
   } 
 
-uartRx :: Monad m => MealyT Rx (F.Fsm 4 UartRx) m (F.Status 4, Byte)
+uartRx :: (Monad m, Monoid w) => RWST Rx w (F.Fsm 4 UartRx) m (F.Status 4, Byte)
 uartRx = F.fsm $ rxIdle :> rxStart :> rxRecv :> rxStop :> Nil
   where
     rxIdle = do
@@ -152,17 +127,15 @@ mkUartTxRx = UartTxRx
   , _rx = F.mkFsm mkUartRx
   }
 
-read :: Monad m => MealyT Rx UartTxRx m (Tx, Maybe Byte)
+read :: (Monad m, Monoid w) => RWST Rx w UartTxRx m (Maybe Byte)
 read = do
   (rxStatus, rxByte) <- zoom rx uartRx
-  return $ (1,) $ case rxStatus of
+  return $ case rxStatus of
     F.Done -> Just rxByte
     _ -> Nothing
 
-write :: Monad m => Byte -> MealyT Rx UartTxRx m (Tx, Bool)
-write w = do
-  (txStatus, txOut) <- zoom tx $ uartTx w
-  return (txOut, F.isDone txStatus)
+write :: Monad m => Byte -> RWST r Tx UartTxRx m Bool
+write = fmap F.isDone . zoom tx . uartTx
   
 {-
 data UartState = UartState
