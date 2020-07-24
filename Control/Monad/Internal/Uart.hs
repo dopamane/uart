@@ -7,7 +7,7 @@
 module Control.Monad.Internal.Uart
   ( Byte
   , Rx
-  , Tx(..)
+  , Tx(Tx)
   , UartTxRx
   , mkUartTxRx
   , tx
@@ -25,7 +25,7 @@ import qualified Control.Fsm as F
 
 type Byte = BitVector 8
 type Rx = Bit
-newtype Tx = Tx { unTx :: Bit }
+newtype Tx = Tx Bit
 
 instance Semigroup Tx where
   Tx x <> Tx y = Tx $ x .&. y

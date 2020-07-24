@@ -1,4 +1,6 @@
 {-# LANGUAGE TupleSections #-}
+{-# LANGUAGE DerivingStrategies #-}
+{-# LANGUAGE GeneralizedNewtypeDeriving #-}
 module Control.Monad.Trans.Uart
   ( -- * The Uart Monad
     Uart,
@@ -19,24 +21,26 @@ module Control.Monad.Trans.Uart
   ) where
 
 import Clash.Prelude hiding (read)
-import Control.Monad.Internal.Uart (Tx, Rx, Byte, UartTxRx)
+import Control.Monad.Internal.Uart (Tx(Tx), Rx, Byte, UartTxRx)
 import qualified Control.Monad.Internal.Uart as U (read, write, UartTxRx, mkUartTxRx)
-import qualified Control.Monad.Mealy as M
-import qualified Control.Monad.Trans as T
+import Control.Monad.RWS
+import Control.Monad.Identity
+--import qualified Control.Monad.Mealy as M
+--import qualified Control.Monad.Trans as T
 -- import qualified Control.Monad.Reader as R
 -- import qualified Control.Monad.State as S
-import qualified Control.Monad.Identity as I
+--import qualified Control.Monad.Identity as I
 -- import qualified Control.Fsm as F
 
-newtype UartT m o = UartT { unUartT :: M.MealyT Rx UartTxRx m (Tx, o) }
-{-
+newtype UartT m a = UartT { unUartT :: RWST Rx Tx UartTxRx m a }
   deriving newtype ( Functor, Applicative, Monad
-                   , R.MonadReader Rx
-                   , S.MonadState UartTxRx
-                   , S.MonadFix
+                   , MonadReader Rx
+                   , MonadWriter Tx
+                   , MonadState UartTxRx
+                   , MonadRWS Rx Tx UartTxRx
+                   , MonadFix
                    )
--}
-
+{-
 instance Functor m => Functor (UartT m) where
   fmap f (UartT m) = UartT $ (fmap.fmap) f m
 
@@ -53,17 +57,17 @@ instance Monad m => Monad (UartT m) where
     (txA, a) <- ma
     (txB, b) <- unUartT $ mf a
     return (txA .&. txB, b)
-
-type Uart o = UartT I.Identity o
-
+-}
+type Uart a = UartT Identity a
+{-
 instance T.MonadTrans UartT where
   lift ma = UartT $ fmap (1,) $ M.lift ma
+-}
+runUartT :: Monad m => Rx -> UartTxRx -> UartT m a -> m (a, UartTxRx, Bit) 
+runUartT r s m = (\(a, s', Tx w) -> (a, s', w)) <$> runRWST (unUartT m) r s 
 
-runUartT :: Monad m => UartTxRx -> Rx -> UartT m o -> m (UartTxRx, (Tx, o))
-runUartT s i m = M.runMealyT (unUartT m) s i
-
-runUart :: UartTxRx -> Rx -> Uart o -> (UartTxRx, (Tx, o))
-runUart s i = I.runIdentity . runUartT s i 
+runUart :: Rx -> UartTxRx -> Uart a -> (a, UartTxRx, Bit)
+runUart r s = runIdentity . runUartT r s
 
 read :: Monad m => UartT m (Maybe Byte)
 read = UartT U.read
