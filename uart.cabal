@@ -18,9 +18,9 @@ extra-source-files:  CHANGELOG.md, README.md
 
 library
         exposed-modules: Control.Monad.Uart
-        other-modules: Control.Monad.Trans.Uart,
-                       Control.Monad.Uart.Class,
-                       Control.Monad.Internal.Uart
+--        other-modules: Control.Monad.Trans.Uart,
+--                       Control.Monad.Uart.Class,
+--                       Control.Monad.Internal.Uart
         build-depends: clash-prelude,
                        mtl,
                        lens,
