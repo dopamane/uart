@@ -8,12 +8,15 @@ module Control.Monad.Uart
   ( Byte
   , Rx
   , Tx(Tx)
+  , unTx
   , UartTxRx
   , mkUartTxRx
   , tx
   , rx
   , read
   , write
+  , Uart
+  , runUart
   ) where
 
 import Clash.Prelude hiding (read)
@@ -25,7 +28,7 @@ import qualified Control.Fsm as F
 
 type Byte = BitVector 8
 type Rx = Bit
-newtype Tx = Tx Bit
+newtype Tx = Tx { unTx :: Bit }
 
 instance Semigroup Tx where
   Tx x <> Tx y = Tx $ x .&. y
@@ -136,7 +139,12 @@ read = do
 
 write :: Monad m => Byte -> RWST r Tx UartTxRx m Bool
 write = fmap F.isDone . zoom tx . uartTx
-  
+
+type Uart m a = RWST Rx Tx UartTxRx m a
+
+runUart :: Rx -> UartTxRx -> Uart m a -> m (a, UartTxRx, Tx)
+runUart i s m = runRWST m i s
+
 {-
 data UartState = UartState
   { _txrx :: UartTxRx
