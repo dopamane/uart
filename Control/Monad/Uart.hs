@@ -52,7 +52,7 @@ mkUartTx = UartTx
   , _txClk = 0
   }
 
-uartTx :: Monad m => Byte -> RWST i Tx (F.Fsm 2 UartTx) m (F.Status 2)
+uartTx :: Monad m => Byte -> RWST r Tx (F.Fsm 2 UartTx) m (F.Status 2)
 uartTx txData = F.fsm_ $ txStart :> txSend :> Nil
   where
     txStart = do
@@ -60,8 +60,7 @@ uartTx txData = F.fsm_ $ txStart :> txSend :> Nil
       txClk .= 0
       return F.Done
     txSend = do
-      txOut <- uses txBuf getR
-      tell $ Tx txOut
+      uses txBuf getR >>= (tell.Tx)
       clkDone <- zoom txClk $ countUp maxBound
       if clkDone
         then do
