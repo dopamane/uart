@@ -34,9 +34,9 @@ txT s@TX{txBuf=Nothing} Nothing = (s,TXO 1 $ txDrp s)
 txT s@TX{txBuf=Nothing} (Just b) = (s{txBuf=Just frame,txCtr=0},TXO 1 $ txDrp s)
   where frame = (1 :: BitVector 1) ++# pack b ++# (0 :: BitVector 1)
 txT s@TX{txBuf=Just buf} iM
-  | txIdx s == maxBound && txCtr s == txBaud s = (s{txIdx=0,txBuf=Nothing,txCtr=0,txDrp=d},o)
-  | txCtr s == txBaud s = (s{txIdx=txIdx s+1,txBuf=Just$buf`shiftR`1,txCtr=0,txDrp=d},o)
-  | otherwise = (s{txCtr=txCtr s+1,txDrp=d},o)
+  | txCtr s /=txBaud s= (s{txCtr=txCtr s+1,txDrp=d},o)
+  | txIdx s /= maxBound= (s{txIdx=txIdx s+1,txBuf=Just$buf`shiftR`1,txCtr=0,txDrp=d},o)
+  | otherwise= (s{txIdx=0,txBuf=Nothing,txCtr=0,txDrp=d},o)
   where
     o = TXO (lsb buf) (txDrp s)
     d = isJust iM || txDrp s
