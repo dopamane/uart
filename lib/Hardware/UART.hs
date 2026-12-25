@@ -48,7 +48,7 @@ txT s@TX{txBuf=Just buf} TXI{txWrd=wM,txClr=clr}
 data RX=RX{rxFsm::RXFsm,rxIdx::Index 8,rxBaud::Word16,rxCtr::Word16
   ,rxBuf::Vec 8 Bit,rxStrtFlg::Bool,rxStpFlg::Bool} deriving (Eq,Generic,NFDataX,Show)
 data RXFsm=RXIdle|RXStart|RXRecv|RXStop deriving (Eq,Generic,NFDataX,Show)
-newtype RXI=RXI{rxDat::Bit}
+data RXI=RXI{rxDat::Bit,rxClrStrt::Bool}deriving(Eq,Generic,NFDataX,Show)
 -- | data word,start flag,stop flag
 data RXO=RXO{rxWrd::Maybe Word8,rxStrt::Bool,rxStp::Bool} deriving (Eq,Generic,NFDataX,Show)
 
