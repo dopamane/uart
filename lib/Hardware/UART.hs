@@ -3,6 +3,7 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE NoImplicitPrelude #-}
 
+-- | [UART](https://en.wikipedia.org/wiki/Universal_asynchronous_receiver-transmitter)
 module Hardware.UART (UARTI,UARTO,uart,TX(..),TXI(..),TXO(..),txS,txT
   ,RX(..),RXFsm(..),RXI,RXO,rxS,rxT) where
 
@@ -22,7 +23,8 @@ uart baud i = (,) <$> txo <*> rxo
 data TX = TX{txIdx::Index 10,txBaud::Word16,txBuf::Maybe (BitVector 10),txCtr::Word16
   ,txDrp::Bool}
   deriving (Eq,Generic,NFDataX,Show)
-newtype TXI =TXI{txWrd::Maybe Word8} deriving (Eq,Generic,NFDataX,Show)
+-- | data word,clear flag
+data TXI =TXI{txWrd::Maybe Word8,txClr::Bool} deriving (Eq,Generic,NFDataX,Show)
 -- | data bit, overflow flag
 data TXO = TXO{txDat::Bit,txOvr::Bool} deriving (Eq,Show)
 
