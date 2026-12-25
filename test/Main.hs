@@ -14,19 +14,19 @@ import Test.Tasty.HUnit
 main :: IO ()
 main = defaultMain $ testGroup "Hardware.UART"
   [ testGroup "TX"
-    [testCase "idle" $ txT (TX 0 624 Nothing 0 False) Nothing @?=
+    [testCase "idle" $ txT (TX 0 624 Nothing 0 False) (TXI Nothing) @?=
       (TX 0 624 Nothing 0 False, TXO 1 False)
-    ,testCase "start" $ txT (TX 0 624 Nothing 0 False) (Just 0x01) @?=
+    ,testCase "start" $ txT (TX 0 624 Nothing 0 False) (TXI $ Just 0x01) @?=
       (TX 0 624 (Just 0b1000000010) 0 False, TXO 1 False)
-    ,testCase "step" $ txT (TX 0 624 (Just 0b1000000010) 0 False) Nothing @?=
+    ,testCase "step" $ txT (TX 0 624 (Just 0b1000000010) 0 False) (TXI Nothing) @?=
       (TX 0 624 (Just 0b1000000010) 1 False, TXO 0 False)
-    ,testCase "next" $ txT (TX 0 624 (Just 0b1000000010) 624 False) Nothing @?=
+    ,testCase "next" $ txT (TX 0 624 (Just 0b1000000010) 624 False) (TXI Nothing) @?=
       (TX 1 624 (Just 0b0100000001) 0 False, TXO 0 False)
-    ,testCase "final" $ txT (TX 9 624 (Just 0b0000000001) 624 False) Nothing @?=
+    ,testCase "final" $ txT (TX 9 624 (Just 0b0000000001) 624 False) (TXI Nothing) @?=
       (TX 0 624 Nothing 0 False, TXO 1 False)
-    ,testCase "normaloverflow" $ txT (TX 4 624 (Just 0) 99 False) (Just 0xFF) @?=
+    ,testCase "normaloverflow" $ txT (TX 4 624 (Just 0) 99 False) (TXI $ Just 0xFF) @?=
       (TX 4 624 (Just 0) 100 True, TXO 0 False)
-    ,testCase"overflowoverflow" $ txT (TX 4 624 (Just 0) 100 True) Nothing @?=
+    ,testCase"overflowoverflow" $ txT (TX 4 624 (Just 0) 100 True) (TXI Nothing) @?=
       (TX 4 624 (Just 0) 101 True, TXO 0 True)
     ]
   , testGroup "RX"
@@ -48,7 +48,7 @@ main = defaultMain $ testGroup "Hardware.UART"
       (RX RXIdle 0 624 624 $ 1:>1:>1:>1:>replicate d4 0,Just 0xF0)
     ]
   , testCase "loopback" $
-      catMaybes (simulateN @System (624*10) loopback (Just 0xAB:L.repeat Nothing))
+      catMaybes (simulateN @System (624*10) loopback (TXI (Just 0xAB):L.repeat (TXI Nothing)))
       @?= [0xAB]
   ]
 
