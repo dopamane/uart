@@ -28,6 +28,8 @@ main = defaultMain $ testGroup "Hardware.UART"
       (TX 4 624 (Just 0) 100 True, TXO 0 False)
     ,testCase"overflowoverflow" $ txT (TX 4 624 (Just 0) 100 True) (TXI Nothing False) @?=
       (TX 4 624 (Just 0) 101 True, TXO 0 True)
+    ,testCase"clearflag" $ txT (TX 2 624 (Just 1) 33 True) (TXI Nothing True) @?=
+      (TX 2 624 (Just 1) 34 False, TXO 1 True)
     ]
   , testGroup "RX"
     [testCase "idleidle" $ rxT (RX RXIdle 0 624 0 $ replicate d8 0) 1 @?=
