@@ -3,7 +3,8 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE NoImplicitPrelude #-}
 
-module Hardware.UART (TX(..),TXI,TXCmd(..),TXO(..),txS,txT) where
+module Hardware.UART (TX(..),TXI,TXCmd(..),TXO(..),txS,txT
+  ,RX(..),RXI,RXO,rxT) where
 
 import Clash.Prelude
 import Data.Word
@@ -27,3 +28,26 @@ txT s@TX{txBuf=Just buf} _ -- TODO handle overrun
   | otherwise = (s{txCtr=txCtr s+1},o)
   where
     o = TXO $ lsb buf
+
+data RX=RX{rxFsm::RXFsm,rxIdx::Index 8,rxBaud::Word16,rxCtr::Word16
+  ,rxBuf::Vec 8 Bit} deriving (Eq,Generic,NFDataX,Show)
+data RXFsm=RXIdle|RXStart|RXRecv|RXStop deriving (Eq,Generic,NFDataX,Show)
+type RXI=Bit
+type RXO=Maybe Word8
+
+rxT :: RX -> RXI -> (RX,RXO)
+rxT s@RX{rxFsm=RXIdle} i
+  | i == low = (s{rxFsm=RXStart,rxCtr=1},Nothing)
+  | otherwise = (s,Nothing)
+rxT s@RX{rxFsm=RXStart} i
+  | i /= low = (s{rxFsm=RXIdle},Nothing) -- TODO handle false start
+  | rxCtr s /= rxBaud s`div`2 = (s{rxCtr=rxCtr s+1},Nothing)
+  | otherwise = (s{rxFsm=RXRecv,rxIdx=0,rxCtr=0},Nothing)
+rxT s@RX{rxFsm=RXRecv} i
+  | rxCtr s/=rxBaud s=(s{rxCtr=rxCtr s+1},Nothing)
+  | rxIdx s/=maxBound=(s{rxIdx=rxIdx s+1,rxCtr=0,rxBuf=i+>>rxBuf s},Nothing)
+  | otherwise=(s{rxFsm=RXStop,rxCtr=0},Nothing)
+rxT s@RX{rxFsm=RXStop} i
+  | i /= high = (s{rxFsm=RXIdle},Nothing) -- TODO handle invalid stop
+  | rxCtr s/=rxBaud s=(s{rxCtr=rxCtr s+1},Nothing)
+  | otherwise = (s{rxFsm=RXIdle},Just$unpack$v2bv$rxBuf s)
