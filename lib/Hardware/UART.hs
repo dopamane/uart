@@ -26,7 +26,7 @@ data TX = TX{txIdx::Index 10,txBaud::Word16,txBuf::Maybe (BitVector 10),txCtr::W
 -- | data word,clear flag
 data TXI =TXI{txWrd::Maybe Word8,txClr::Bool} deriving (Eq,Generic,NFDataX,Show)
 -- | data bit, overflow flag,ready
-data TXO = TXO{txDat::Bit,txOvr::Bool,txRdy::Bool} deriving (Eq,Show)
+data TXO = TXO{txDat::Bit,txOvr::Bool,txRdy::Bool} deriving (Eq,Generic,NFDataX,Show)
 
 txS :: HiddenClockResetEnable dom => Word16 -> Signal dom TXI -> Signal dom TXO
 txS baud = mealy txT $ TX 0 baud Nothing 0 False
@@ -46,20 +46,20 @@ txT s@TX{txBuf=Just buf} TXI{txWrd=wM,txClr=clr}
     d = not clr && (isJust wM || txDrp s)
 
 data RX=RX{rxFsm::RXFsm,rxIdx::Index 8,rxBaud::Word16,rxCtr::Word16
-  ,rxBuf::Vec 8 Bit} deriving (Eq,Generic,NFDataX,Show)
+  ,rxBuf::Vec 8 Bit,rxStrtFlg::Bool,rxStpFlg::Bool} deriving (Eq,Generic,NFDataX,Show)
 data RXFsm=RXIdle|RXStart|RXRecv|RXStop deriving (Eq,Generic,NFDataX,Show)
 type RXI=Bit
 type RXO=Maybe Word8
 
 rxS :: HiddenClockResetEnable dom => Word16 -> Signal dom RXI -> Signal dom RXO
-rxS baud = mealy rxT $ RX RXIdle 0 baud 0 $ replicate d8 0
+rxS baud = mealy rxT $ RX RXIdle 0 baud 0 (replicate d8 0) False False
 
 rxT :: RX -> RXI -> (RX,RXO)
 rxT s@RX{rxFsm=RXIdle} i
   | i == low = (s{rxFsm=RXStart,rxCtr=1},Nothing)
   | otherwise = (s,Nothing)
 rxT s@RX{rxFsm=RXStart} i
-  | i /= low = (s{rxFsm=RXIdle},Nothing) -- TODO handle false start
+  | i /= low = (s{rxFsm=RXIdle,rxStrtFlg=True},Nothing)
   | rxCtr s /= rxBaud s`div`2 = (s{rxCtr=rxCtr s+1},Nothing)
   | otherwise = (s{rxFsm=RXRecv,rxIdx=0,rxCtr=0},Nothing)
 rxT s@RX{rxFsm=RXRecv} i
@@ -68,5 +68,5 @@ rxT s@RX{rxFsm=RXRecv} i
   | otherwise=(s{rxFsm=RXStop,rxCtr=0,rxBuf=i+>>rxBuf s},Nothing)
 rxT s@RX{rxFsm=RXStop} i
   | rxCtr s/=rxBaud s=(s{rxCtr=rxCtr s+1},Nothing)
-  | i /= high = (s{rxFsm=RXIdle},Nothing) -- TODO handle invalid stop
+  | i /= high = (s{rxFsm=RXIdle,rxStpFlg=True},Nothing)
   | otherwise = (s{rxFsm=RXIdle},Just$unpack$v2bv$rxBuf s)
