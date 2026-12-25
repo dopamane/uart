@@ -15,21 +15,21 @@ main :: IO ()
 main = defaultMain $ testGroup "Hardware.UART"
   [ testGroup "TX"
     [testCase "idle" $ txT (TX 0 624 Nothing 0 False) (TXI Nothing False) @?=
-      (TX 0 624 Nothing 0 False, TXO 1 False)
+      (TX 0 624 Nothing 0 False, TXO 1 False True)
     ,testCase "start" $ txT (TX 0 624 Nothing 0 False) (TXI (Just 0x01) False) @?=
-      (TX 0 624 (Just 0b1000000010) 0 False, TXO 1 False)
+      (TX 0 624 (Just 0b1000000010) 0 False, TXO 1 False True)
     ,testCase "step" $ txT (TX 0 624 (Just 0b1000000010) 0 False) (TXI Nothing False) @?=
-      (TX 0 624 (Just 0b1000000010) 1 False, TXO 0 False)
+      (TX 0 624 (Just 0b1000000010) 1 False, TXO 0 False False)
     ,testCase "next" $ txT (TX 0 624 (Just 0b1000000010) 624 False) (TXI Nothing False) @?=
-      (TX 1 624 (Just 0b0100000001) 0 False, TXO 0 False)
+      (TX 1 624 (Just 0b0100000001) 0 False, TXO 0 False False)
     ,testCase "final" $ txT (TX 9 624 (Just 0b0000000001) 624 False) (TXI Nothing False) @?=
-      (TX 0 624 Nothing 0 False, TXO 1 False)
+      (TX 0 624 Nothing 0 False, TXO 1 False False)
     ,testCase "normaloverflow" $ txT (TX 4 624 (Just 0) 99 False) (TXI (Just 0xFF) False) @?=
-      (TX 4 624 (Just 0) 100 True, TXO 0 False)
+      (TX 4 624 (Just 0) 100 True, TXO 0 False False)
     ,testCase"overflowoverflow" $ txT (TX 4 624 (Just 0) 100 True) (TXI Nothing False) @?=
-      (TX 4 624 (Just 0) 101 True, TXO 0 True)
+      (TX 4 624 (Just 0) 101 True, TXO 0 True False)
     ,testCase"clearflag" $ txT (TX 2 624 (Just 1) 33 True) (TXI Nothing True) @?=
-      (TX 2 624 (Just 1) 34 False, TXO 1 True)
+      (TX 2 624 (Just 1) 34 False, TXO 1 True False)
     ]
   , testGroup "RX"
     [testCase "idleidle" $ rxT (RX RXIdle 0 624 0 $ replicate d8 0) 1 @?=
