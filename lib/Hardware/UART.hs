@@ -57,20 +57,23 @@ rxS baud = mealy rxT $ RX RXIdle 0 baud 0 (replicate d8 0) False False
 
 rxT :: RX -> RXI -> (RX,RXO)
 rxT s@RX{rxFsm=RXIdle} i
-  | rxDat i == low = (s{rxFsm=RXStart,rxCtr=1},rxoNone s)
-  | otherwise = (s,rxoNone s)
+  | rxDat i == low = (s{rxFsm=RXStart,rxCtr=1,rxStrtFlg=startFlag s i},rxoNone s)
+  | otherwise = (s{rxStrtFlg=startFlag s i},rxoNone s)
 rxT s@RX{rxFsm=RXStart} i
-  | rxDat i /= low = (s{rxFsm=RXIdle,rxStrtFlg=True},rxoNone s) -- false start
-  | rxCtr s /= rxBaud s`div`2 = (s{rxCtr=rxCtr s+1},rxoNone s)
-  | otherwise = (s{rxFsm=RXRecv,rxIdx=0,rxCtr=0},rxoNone s)
+  | rxDat i /= low = (s{rxFsm=RXIdle,rxStrtFlg=not$rxClrStrt i},rxoNone s) -- false start
+  | rxCtr s /= rxBaud s`div`2 = (s{rxCtr=rxCtr s+1,rxStrtFlg=startFlag s i},rxoNone s)
+  | otherwise = (s{rxFsm=RXRecv,rxIdx=0,rxCtr=0,rxStrtFlg=startFlag s i},rxoNone s)
 rxT s@RX{rxFsm=RXRecv} i
-  | rxCtr s/=rxBaud s=(s{rxCtr=rxCtr s+1},rxoNone s)
-  | rxIdx s/=maxBound=(s{rxIdx=rxIdx s+1,rxCtr=0,rxBuf=rxDat i+>>rxBuf s},rxoNone s)
-  | otherwise=(s{rxFsm=RXStop,rxCtr=0,rxBuf=rxDat i+>>rxBuf s},rxoNone s)
+  | rxCtr s/=rxBaud s=(s{rxCtr=rxCtr s+1,rxStrtFlg=startFlag s i},rxoNone s)
+  | rxIdx s/=maxBound=(s{rxIdx=rxIdx s+1,rxCtr=0,rxBuf=rxDat i+>>rxBuf s,rxStrtFlg=startFlag s i},rxoNone s)
+  | otherwise=(s{rxFsm=RXStop,rxCtr=0,rxBuf=rxDat i+>>rxBuf s,rxStrtFlg=startFlag s i},rxoNone s)
 rxT s@RX{rxFsm=RXStop} i
-  | rxCtr s/=rxBaud s=(s{rxCtr=rxCtr s+1},rxoNone s)
-  | rxDat i /= high = (s{rxFsm=RXIdle,rxStpFlg=True},rxoNone s) -- invalid stop
-  | otherwise = (s{rxFsm=RXIdle},RXO (Just$unpack$v2bv$rxBuf s) (rxStrtFlg s)$rxStpFlg s)
+  | rxCtr s/=rxBaud s=(s{rxCtr=rxCtr s+1,rxStrtFlg=startFlag s i},rxoNone s)
+  | rxDat i /= high = (s{rxFsm=RXIdle,rxStrtFlg=startFlag s i,rxStpFlg=True},rxoNone s) -- invalid stop
+  | otherwise = (s{rxFsm=RXIdle,rxStrtFlg=startFlag s i},RXO (Just$unpack$v2bv$rxBuf s) (rxStrtFlg s)$rxStpFlg s)
+
+startFlag :: RX -> RXI -> Bool
+startFlag s i = not (rxClrStrt i) && rxStrtFlg s
 
 rxoNone :: RX -> RXO
 rxoNone s = RXO Nothing (rxStrtFlg s)$rxStpFlg s
