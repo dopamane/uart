@@ -39,7 +39,7 @@ txT s@TX{txBuf=Just buf} iM
   | otherwise = (s{txCtr=txCtr s+1,txDrp=d},o)
   where
     o = TXO (lsb buf) (txDrp s)
-    d = isJust iM
+    d = isJust iM || txDrp s
 
 data RX=RX{rxFsm::RXFsm,rxIdx::Index 8,rxBaud::Word16,rxCtr::Word16
   ,rxBuf::Vec 8 Bit} deriving (Eq,Generic,NFDataX,Show)
