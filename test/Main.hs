@@ -32,25 +32,25 @@ main = defaultMain $ testGroup "Hardware.UART"
       (TX 2 624 (Just 1) 34 False, TXO 1 True False)
     ]
   , testGroup "RX"
-    [testCase "idleidle" $ rxT (RX RXIdle 0 624 0 (replicate d8 0) False False) 1 @?=
+    [testCase "idleidle" $ rxT (RX RXIdle 0 624 0 (replicate d8 0) False False) (RXI 1) @?=
      (RX RXIdle 0 624 0 (replicate d8 0) False False,RXO Nothing False False)
-    ,testCase "idlestart" $ rxT (RX RXIdle 0 624 0 (replicate d8 0) False False) 0 @?=
+    ,testCase "idlestart" $ rxT (RX RXIdle 0 624 0 (replicate d8 0) False False) (RXI 0) @?=
       (RX RXStart 0 624 1 (replicate d8 0) False False,RXO Nothing False False)
-    ,testCase "startrecv" $ rxT (RX RXStart 0 624 312 (replicate d8 0) False False) 0 @?=
+    ,testCase "startrecv" $ rxT (RX RXStart 0 624 312 (replicate d8 0) False False) (RXI 0) @?=
       (RX RXRecv 0 624 0 (replicate d8 0) False False,RXO Nothing False False)
-    ,testCase "startflag" $ rxT (RX RXStart 0 624 1 (replicate d8 0) False False) 1 @?=
+    ,testCase "startflag" $ rxT (RX RXStart 0 624 1 (replicate d8 0) False False) (RXI 1) @?=
       (RX RXIdle 0 624 1 (replicate d8 0) True False,RXO Nothing False False)
-    ,testCase "recvstep" $ rxT (RX RXRecv 0 624 0 (replicate d8 0) False False) 0 @?=
+    ,testCase "recvstep" $ rxT (RX RXRecv 0 624 0 (replicate d8 0) False False) (RXI 0) @?=
       (RX RXRecv 0 624 1 (replicate d8 0) False False,RXO Nothing False False)
-    ,testCase "recvrecv" $ rxT (RX RXRecv 0 624 624 (replicate d8 0) False False) 1 @?=
+    ,testCase "recvrecv" $ rxT (RX RXRecv 0 624 624 (replicate d8 0) False False) (RXI 1) @?=
       (RX RXRecv 1 624 0 (1:>replicate d7 0) False False,RXO Nothing False False)
-    ,testCase "recvstop" $ rxT (RX RXRecv 7 624 624 (replicate d8 1) False False) 0 @?=
+    ,testCase "recvstop" $ rxT (RX RXRecv 7 624 624 (replicate d8 1) False False) (RXI 0) @?=
       (RX RXStop 7 624 0 (0:>replicate d7 1) False False,RXO Nothing False False)
-    ,testCase "stopstop" $ rxT (RX RXStop 7 624 0 (replicate d8 0) False False) 0 @?=
+    ,testCase "stopstop" $ rxT (RX RXStop 7 624 0 (replicate d8 0) False False) (RXI 0) @?=
       (RX RXStop 7 624 1 (replicate d8 0) False False,RXO Nothing False False)
-    ,testCase "stopidle" $ rxT (RX RXStop 0 624 624 (1:>1:>1:>1:>replicate d4 0) False False) 1 @?=
+    ,testCase "stopidle" $ rxT (RX RXStop 0 624 624 (1:>1:>1:>1:>replicate d4 0) False False) (RXI 1) @?=
       (RX RXIdle 0 624 624 (1:>1:>1:>1:>replicate d4 0) False False,RXO (Just 0xF0) False False)
-    ,testCase "stopflag" $ rxT (RX RXStop 0 624 624 (replicate d8 0) False False) 0 @?=
+    ,testCase "stopflag" $ rxT (RX RXStop 0 624 624 (replicate d8 0) False False) (RXI 0) @?=
       (RX RXIdle 0 624 624 (replicate d8 0) False True,RXO Nothing False False)
     ]
   , testCase "loopback" $
@@ -59,4 +59,4 @@ main = defaultMain $ testGroup "Hardware.UART"
   ]
 
 loopback :: HiddenClockResetEnable dom => Signal dom TXI -> Signal dom RXO
-loopback = rxS 624 . fmap txDat . txS 624
+loopback = rxS 624 . fmap (RXI . txDat) . txS 624
