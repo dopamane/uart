@@ -49,7 +49,7 @@ rxT s@RX{rxFsm=RXStart} i
 rxT s@RX{rxFsm=RXRecv} i
   | rxCtr s/=rxBaud s=(s{rxCtr=rxCtr s+1},Nothing)
   | rxIdx s/=maxBound=(s{rxIdx=rxIdx s+1,rxCtr=0,rxBuf=i+>>rxBuf s},Nothing)
-  | otherwise=(s{rxFsm=RXStop,rxCtr=0},Nothing)
+  | otherwise=(s{rxFsm=RXStop,rxCtr=0,rxBuf=i+>>rxBuf s},Nothing)
 rxT s@RX{rxFsm=RXStop} i
   | i /= high = (s{rxFsm=RXIdle},Nothing) -- TODO handle invalid stop
   | rxCtr s/=rxBaud s=(s{rxCtr=rxCtr s+1},Nothing)

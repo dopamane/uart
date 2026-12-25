@@ -22,7 +22,19 @@ main = defaultMain $ testGroup "Hardware.UART"
       (TX 0 624 Nothing 0, TXO 1)
     ]
   , testGroup "RX"
-    [testCase "idle" $ rxT (RX RXIdle 0 624 0 $ replicate d8 0) 1 @?=
+    [testCase "idleidle" $ rxT (RX RXIdle 0 624 0 $ replicate d8 0) 1 @?=
      (RX RXIdle 0 624 0 $ replicate d8 0,Nothing)
+    ,testCase "idlestart" $ rxT (RX RXIdle 0 624 0 $ replicate d8 0) 0 @?=
+      (RX RXStart 0 624 1 $ replicate d8 0,Nothing)
+    ,testCase "startrecv" $ rxT (RX RXStart 0 624 312 $ replicate d8 0) 0 @?=
+      (RX RXRecv 0 624 0 $ replicate d8 0, Nothing)
+    ,testCase "recvstep" $ rxT (RX RXRecv 0 624 0 $ replicate d8 0) 0 @?=
+      (RX RXRecv 0 624 1 $ replicate d8 0, Nothing)
+    ,testCase "recvrecv" $ rxT (RX RXRecv 0 624 624 $ replicate d8 0) 1 @?=
+      (RX RXRecv 1 624 0 $ 1:>replicate d7 0, Nothing)
+    ,testCase "recvstop" $ rxT (RX RXRecv 7 624 624 $ replicate d8 1) 0 @?=
+      (RX RXStop 7 624 0 $ 0:>replicate d7 1,Nothing)
+    ,testCase "stopidle" $ rxT (RX RXStop 0 624 624 $ 1:>1:>1:>1:>replicate d4 0) 1 @?=
+      (RX RXIdle 0 624 624 $ 1:>1:>1:>1:>replicate d4 0,Just 0xF0)
     ]
   ]
