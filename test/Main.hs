@@ -1,9 +1,12 @@
 {-# LANGUAGE BinaryLiterals #-}
 {-# LANGUAGE NoImplicitPrelude #-}
+{-# LANGUAGE TypeApplications #-}
 
 module Main (main) where
 
 import Clash.Prelude
+import qualified Data.List as L
+import Data.Maybe
 import Hardware.UART
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -12,7 +15,7 @@ main :: IO ()
 main = defaultMain $ testGroup "Hardware.UART"
   [ testGroup "TX"
     [testCase "idle" $ txT (TX 0 624 Nothing 0) Nothing @?= (TX 0 624 Nothing 0, TXO 1)
-    ,testCase "start" $ txT (TX 0 624 Nothing 0) (Just $ TXSend 0x01) @?=
+    ,testCase "start" $ txT (TX 0 624 Nothing 0) (Just 0x01) @?=
       (TX 0 624 (Just 0b1000000010) 0, TXO 1)
     ,testCase "step" $ txT (TX 0 624 (Just 0b1000000010) 0) Nothing @?=
       (TX 0 624 (Just 0b1000000010) 1, TXO 0)
@@ -34,7 +37,15 @@ main = defaultMain $ testGroup "Hardware.UART"
       (RX RXRecv 1 624 0 $ 1:>replicate d7 0, Nothing)
     ,testCase "recvstop" $ rxT (RX RXRecv 7 624 624 $ replicate d8 1) 0 @?=
       (RX RXStop 7 624 0 $ 0:>replicate d7 1,Nothing)
+    ,testCase "stopstop" $ rxT (RX RXStop 7 624 0 $ replicate d8 0) 0 @?=
+      (RX RXStop 7 624 1 $ replicate d8 0,Nothing)
     ,testCase "stopidle" $ rxT (RX RXStop 0 624 624 $ 1:>1:>1:>1:>replicate d4 0) 1 @?=
       (RX RXIdle 0 624 624 $ 1:>1:>1:>1:>replicate d4 0,Just 0xF0)
     ]
+  , testCase "loopback" $
+      catMaybes (simulateN @System (624*10) loopback (Just 0xAB:L.repeat Nothing))
+      @?= [0xAB]
   ]
+
+loopback :: HiddenClockResetEnable dom => Signal dom TXI -> Signal dom RXO
+loopback = rxS 624 . fmap txDat . txS 624
