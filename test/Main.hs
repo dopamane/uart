@@ -38,6 +38,8 @@ main = defaultMain $ testGroup "Hardware.UART"
       (RX RXStart 0 624 1 (replicate d8 0) False False,Nothing)
     ,testCase "startrecv" $ rxT (RX RXStart 0 624 312 (replicate d8 0) False False) 0 @?=
       (RX RXRecv 0 624 0 (replicate d8 0) False False, Nothing)
+    ,testCase "startflag" $ rxT (RX RXStart 0 624 1 (replicate d8 0) False False) 1 @?=
+      (RX RXIdle 0 624 1 (replicate d8 0) True False, Nothing)
     ,testCase "recvstep" $ rxT (RX RXRecv 0 624 0 (replicate d8 0) False False) 0 @?=
       (RX RXRecv 0 624 1 (replicate d8 0) False False, Nothing)
     ,testCase "recvrecv" $ rxT (RX RXRecv 0 624 624 (replicate d8 0) False False) 1 @?=
