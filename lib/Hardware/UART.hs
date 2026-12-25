@@ -3,11 +3,20 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE NoImplicitPrelude #-}
 
-module Hardware.UART (TX(..),TXI,TXO(..),txS,txT
+module Hardware.UART (UARTI,UARTO,uart,TX(..),TXI,TXO(..),txS,txT
   ,RX(..),RXFsm(..),RXI,RXO,rxS,rxT) where
 
 import Clash.Prelude
 import Data.Word
+
+type UARTI=(TXI,RXI)
+type UARTO=(TXO,RXO)
+
+uart :: HiddenClockResetEnable dom => Word16 -> Signal dom UARTI -> Signal dom UARTO
+uart baud i = (,) <$> txo <*> rxo
+  where
+    txo = txS baud $ fst <$> i
+    rxo = rxS baud $ snd <$> i
 
 data TX = TX{txIdx::Index 10,txBaud::Word16,txBuf::Maybe (BitVector 10),txCtr::Word16}
   deriving (Eq,Generic,NFDataX,Show)
