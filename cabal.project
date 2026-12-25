@@ -1,4 +1,1 @@
-packages: ./uart.cabal,
-          ~/eda/proj/vibe/vibe.cabal,
-          ~/eda/proj/fsm/fsm.cabal,
-          ~/eda/proj/mealy/mealy.cabal
+packages: ./uart.cabal
