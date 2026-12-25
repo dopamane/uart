@@ -5,7 +5,7 @@
 
 -- | [UART](https://en.wikipedia.org/wiki/Universal_asynchronous_receiver-transmitter)
 module Hardware.UART (UARTI,UARTO,uart,TX(..),TXI(..),TXO(..),txS,txT
-  ,RX(..),RXFsm(..),RXI,RXO,rxS,rxT) where
+  ,RX(..),RXFsm(..),RXI,RXO(..),rxS,rxT) where
 
 import Clash.Prelude
 import Data.Maybe
@@ -49,24 +49,28 @@ data RX=RX{rxFsm::RXFsm,rxIdx::Index 8,rxBaud::Word16,rxCtr::Word16
   ,rxBuf::Vec 8 Bit,rxStrtFlg::Bool,rxStpFlg::Bool} deriving (Eq,Generic,NFDataX,Show)
 data RXFsm=RXIdle|RXStart|RXRecv|RXStop deriving (Eq,Generic,NFDataX,Show)
 type RXI=Bit
-type RXO=Maybe Word8
+-- | data word,start flag,stop flag
+data RXO=RXO{rxWrd::Maybe Word8,rxStrt::Bool,rxStp::Bool} deriving (Eq,Generic,NFDataX,Show)
 
 rxS :: HiddenClockResetEnable dom => Word16 -> Signal dom RXI -> Signal dom RXO
 rxS baud = mealy rxT $ RX RXIdle 0 baud 0 (replicate d8 0) False False
 
 rxT :: RX -> RXI -> (RX,RXO)
 rxT s@RX{rxFsm=RXIdle} i
-  | i == low = (s{rxFsm=RXStart,rxCtr=1},Nothing)
-  | otherwise = (s,Nothing)
+  | i == low = (s{rxFsm=RXStart,rxCtr=1},rxoNone s)
+  | otherwise = (s,rxoNone s)
 rxT s@RX{rxFsm=RXStart} i
-  | i /= low = (s{rxFsm=RXIdle,rxStrtFlg=True},Nothing)
-  | rxCtr s /= rxBaud s`div`2 = (s{rxCtr=rxCtr s+1},Nothing)
-  | otherwise = (s{rxFsm=RXRecv,rxIdx=0,rxCtr=0},Nothing)
+  | i /= low = (s{rxFsm=RXIdle,rxStrtFlg=True},rxoNone s) -- false start
+  | rxCtr s /= rxBaud s`div`2 = (s{rxCtr=rxCtr s+1},rxoNone s)
+  | otherwise = (s{rxFsm=RXRecv,rxIdx=0,rxCtr=0},rxoNone s)
 rxT s@RX{rxFsm=RXRecv} i
-  | rxCtr s/=rxBaud s=(s{rxCtr=rxCtr s+1},Nothing)
-  | rxIdx s/=maxBound=(s{rxIdx=rxIdx s+1,rxCtr=0,rxBuf=i+>>rxBuf s},Nothing)
-  | otherwise=(s{rxFsm=RXStop,rxCtr=0,rxBuf=i+>>rxBuf s},Nothing)
+  | rxCtr s/=rxBaud s=(s{rxCtr=rxCtr s+1},rxoNone s)
+  | rxIdx s/=maxBound=(s{rxIdx=rxIdx s+1,rxCtr=0,rxBuf=i+>>rxBuf s},rxoNone s)
+  | otherwise=(s{rxFsm=RXStop,rxCtr=0,rxBuf=i+>>rxBuf s},rxoNone s)
 rxT s@RX{rxFsm=RXStop} i
-  | rxCtr s/=rxBaud s=(s{rxCtr=rxCtr s+1},Nothing)
-  | i /= high = (s{rxFsm=RXIdle,rxStpFlg=True},Nothing)
-  | otherwise = (s{rxFsm=RXIdle},Just$unpack$v2bv$rxBuf s)
+  | rxCtr s/=rxBaud s=(s{rxCtr=rxCtr s+1},rxoNone s)
+  | i /= high = (s{rxFsm=RXIdle,rxStpFlg=True},rxoNone s) -- invalid stop
+  | otherwise = (s{rxFsm=RXIdle},RXO (Just$unpack$v2bv$rxBuf s) (rxStrtFlg s)$rxStpFlg s)
+
+rxoNone :: RX -> RXO
+rxoNone s = RXO Nothing (rxStrtFlg s)$rxStpFlg s

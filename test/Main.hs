@@ -33,28 +33,28 @@ main = defaultMain $ testGroup "Hardware.UART"
     ]
   , testGroup "RX"
     [testCase "idleidle" $ rxT (RX RXIdle 0 624 0 (replicate d8 0) False False) 1 @?=
-     (RX RXIdle 0 624 0 (replicate d8 0) False False,Nothing)
+     (RX RXIdle 0 624 0 (replicate d8 0) False False,RXO Nothing False False)
     ,testCase "idlestart" $ rxT (RX RXIdle 0 624 0 (replicate d8 0) False False) 0 @?=
-      (RX RXStart 0 624 1 (replicate d8 0) False False,Nothing)
+      (RX RXStart 0 624 1 (replicate d8 0) False False,RXO Nothing False False)
     ,testCase "startrecv" $ rxT (RX RXStart 0 624 312 (replicate d8 0) False False) 0 @?=
-      (RX RXRecv 0 624 0 (replicate d8 0) False False, Nothing)
+      (RX RXRecv 0 624 0 (replicate d8 0) False False,RXO Nothing False False)
     ,testCase "startflag" $ rxT (RX RXStart 0 624 1 (replicate d8 0) False False) 1 @?=
-      (RX RXIdle 0 624 1 (replicate d8 0) True False, Nothing)
+      (RX RXIdle 0 624 1 (replicate d8 0) True False,RXO Nothing False False)
     ,testCase "recvstep" $ rxT (RX RXRecv 0 624 0 (replicate d8 0) False False) 0 @?=
-      (RX RXRecv 0 624 1 (replicate d8 0) False False, Nothing)
+      (RX RXRecv 0 624 1 (replicate d8 0) False False,RXO Nothing False False)
     ,testCase "recvrecv" $ rxT (RX RXRecv 0 624 624 (replicate d8 0) False False) 1 @?=
-      (RX RXRecv 1 624 0 (1:>replicate d7 0) False False, Nothing)
+      (RX RXRecv 1 624 0 (1:>replicate d7 0) False False,RXO Nothing False False)
     ,testCase "recvstop" $ rxT (RX RXRecv 7 624 624 (replicate d8 1) False False) 0 @?=
-      (RX RXStop 7 624 0 (0:>replicate d7 1) False False,Nothing)
+      (RX RXStop 7 624 0 (0:>replicate d7 1) False False,RXO Nothing False False)
     ,testCase "stopstop" $ rxT (RX RXStop 7 624 0 (replicate d8 0) False False) 0 @?=
-      (RX RXStop 7 624 1 (replicate d8 0) False False,Nothing)
+      (RX RXStop 7 624 1 (replicate d8 0) False False,RXO Nothing False False)
     ,testCase "stopidle" $ rxT (RX RXStop 0 624 624 (1:>1:>1:>1:>replicate d4 0) False False) 1 @?=
-      (RX RXIdle 0 624 624 (1:>1:>1:>1:>replicate d4 0) False False,Just 0xF0)
+      (RX RXIdle 0 624 624 (1:>1:>1:>1:>replicate d4 0) False False,RXO (Just 0xF0) False False)
     ,testCase "stopflag" $ rxT (RX RXStop 0 624 624 (replicate d8 0) False False) 0 @?=
-      (RX RXIdle 0 624 624 (replicate d8 0) False True,Nothing)
+      (RX RXIdle 0 624 624 (replicate d8 0) False True,RXO Nothing False False)
     ]
   , testCase "loopback" $
-      catMaybes (simulateN @System (624*10) loopback (TXI (Just 0xAB) False:L.repeat (TXI Nothing False)))
+      mapMaybe rxWrd (simulateN @System (624*10) loopback (TXI (Just 0xAB) False:L.repeat (TXI Nothing False)))
       @?= [0xAB]
   ]
 
