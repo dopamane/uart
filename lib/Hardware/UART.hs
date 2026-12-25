@@ -18,24 +18,27 @@ uart baud i = (,) <$> txo <*> rxo
     txo = txS baud $ fst <$> i
     rxo = rxS baud $ snd <$> i
 
-data TX = TX{txIdx::Index 10,txBaud::Word16,txBuf::Maybe (BitVector 10),txCtr::Word16}
+data TX = TX{txIdx::Index 10,txBaud::Word16,txBuf::Maybe (BitVector 10),txCtr::Word16
+  ,txDrp::Bool}
   deriving (Eq,Generic,NFDataX,Show)
 type TXI = Maybe Word8
-newtype TXO = TXO{txDat::Bit} deriving (Eq,Show)
+-- | data bit, overflow flag
+data TXO = TXO{txDat::Bit,txOvr::Bool} deriving (Eq,Show)
 
 txS :: HiddenClockResetEnable dom => Word16 -> Signal dom TXI -> Signal dom TXO
-txS baud = mealy txT $ TX 0 baud Nothing 0
+txS baud = mealy txT $ TX 0 baud Nothing 0 False
 
 txT :: TX -> TXI -> (TX,TXO)
-txT s@TX{txBuf=Nothing} Nothing = (s,TXO 1)
-txT s@TX{txBuf=Nothing} (Just b) = (s{txBuf=Just frame,txCtr=0},TXO 1)
+txT s@TX{txBuf=Nothing} Nothing = (s,TXO 1 $ txDrp s)
+txT s@TX{txBuf=Nothing} (Just b) = (s{txBuf=Just frame,txCtr=0},TXO 1 $ txDrp s)
   where frame = (1 :: BitVector 1) ++# pack b ++# (0 :: BitVector 1)
-txT s@TX{txBuf=Just buf} _ -- TODO handle overrun
+txT s@TX{txBuf=Just _} (Just _) = txT s{txDrp=True} Nothing
+txT s@TX{txBuf=Just buf} Nothing
   | txIdx s == maxBound && txCtr s == txBaud s = (s{txIdx=0,txBuf=Nothing,txCtr=0},o)
   | txCtr s == txBaud s = (s{txIdx=txIdx s+1,txBuf=Just$buf`shiftR`1,txCtr=0},o)
   | otherwise = (s{txCtr=txCtr s+1},o)
   where
-    o = TXO $ lsb buf
+    o = TXO (lsb buf) (txDrp s)
 
 data RX=RX{rxFsm::RXFsm,rxIdx::Index 8,rxBaud::Word16,rxCtr::Word16
   ,rxBuf::Vec 8 Bit} deriving (Eq,Generic,NFDataX,Show)

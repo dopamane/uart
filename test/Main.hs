@@ -14,15 +14,16 @@ import Test.Tasty.HUnit
 main :: IO ()
 main = defaultMain $ testGroup "Hardware.UART"
   [ testGroup "TX"
-    [testCase "idle" $ txT (TX 0 624 Nothing 0) Nothing @?= (TX 0 624 Nothing 0, TXO 1)
-    ,testCase "start" $ txT (TX 0 624 Nothing 0) (Just 0x01) @?=
-      (TX 0 624 (Just 0b1000000010) 0, TXO 1)
-    ,testCase "step" $ txT (TX 0 624 (Just 0b1000000010) 0) Nothing @?=
-      (TX 0 624 (Just 0b1000000010) 1, TXO 0)
-    ,testCase "next" $ txT (TX 0 624 (Just 0b1000000010) 624) Nothing @?=
-      (TX 1 624 (Just 0b0100000001) 0, TXO 0)
-    ,testCase "final" $ txT (TX 9 624 (Just 0b0000000001) 624) Nothing @?=
-      (TX 0 624 Nothing 0, TXO 1)
+    [testCase "idle" $ txT (TX 0 624 Nothing 0 False) Nothing @?=
+      (TX 0 624 Nothing 0 False, TXO 1 False)
+    ,testCase "start" $ txT (TX 0 624 Nothing 0 False) (Just 0x01) @?=
+      (TX 0 624 (Just 0b1000000010) 0 False, TXO 1 False)
+    ,testCase "step" $ txT (TX 0 624 (Just 0b1000000010) 0 False) Nothing @?=
+      (TX 0 624 (Just 0b1000000010) 1 False, TXO 0 False)
+    ,testCase "next" $ txT (TX 0 624 (Just 0b1000000010) 624 False) Nothing @?=
+      (TX 1 624 (Just 0b0100000001) 0 False, TXO 0 False)
+    ,testCase "final" $ txT (TX 9 624 (Just 0b0000000001) 624 False) Nothing @?=
+      (TX 0 624 Nothing 0 False, TXO 1 False)
     ]
   , testGroup "RX"
     [testCase "idleidle" $ rxT (RX RXIdle 0 624 0 $ replicate d8 0) 1 @?=
