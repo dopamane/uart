@@ -50,6 +50,8 @@ main = defaultMain $ testGroup "Hardware.UART"
       (RX RXStop 7 624 1 (replicate d8 0) False False,Nothing)
     ,testCase "stopidle" $ rxT (RX RXStop 0 624 624 (1:>1:>1:>1:>replicate d4 0) False False) 1 @?=
       (RX RXIdle 0 624 624 (1:>1:>1:>1:>replicate d4 0) False False,Just 0xF0)
+    ,testCase "stopflag" $ rxT (RX RXStop 0 624 624 (replicate d8 0) False False) 0 @?=
+      (RX RXIdle 0 624 624 (replicate d8 0) False True,Nothing)
     ]
   , testCase "loopback" $
       catMaybes (simulateN @System (624*10) loopback (TXI (Just 0xAB) False:L.repeat (TXI Nothing False)))
