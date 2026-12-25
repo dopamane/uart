@@ -4,7 +4,7 @@
 {-# LANGUAGE NoImplicitPrelude #-}
 
 module Hardware.UART (TX(..),TXI,TXCmd(..),TXO(..),txS,txT
-  ,RX(..),RXI,RXO,rxT) where
+  ,RX(..),RXFsm(..),RXI,RXO,rxS,rxT) where
 
 import Clash.Prelude
 import Data.Word
@@ -34,6 +34,9 @@ data RX=RX{rxFsm::RXFsm,rxIdx::Index 8,rxBaud::Word16,rxCtr::Word16
 data RXFsm=RXIdle|RXStart|RXRecv|RXStop deriving (Eq,Generic,NFDataX,Show)
 type RXI=Bit
 type RXO=Maybe Word8
+
+rxS :: HiddenClockResetEnable dom => Word16 -> Signal dom RXI -> Signal dom RXO
+rxS baud = mealy rxT $ RX RXIdle 0 baud 0 $ replicate d8 0
 
 rxT :: RX -> RXI -> (RX,RXO)
 rxT s@RX{rxFsm=RXIdle} i

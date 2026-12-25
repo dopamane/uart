@@ -43,6 +43,7 @@ test-suite test
   type:             exitcode-stdio-1.0
   build-depends:
     base < 5,
+    clash-prelude,
     tasty,
     tasty-hunit,
     uart
