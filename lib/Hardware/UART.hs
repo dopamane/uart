@@ -12,7 +12,7 @@ data TX = TX{txIdx::Index 10,txBaud::Word16,txBuf::Maybe (BitVector 10),txCtr::W
   deriving (Eq,Generic,NFDataX,Show)
 type TXI = Maybe TXCmd
 newtype TXCmd = TXSend Word8
-newtype TXO = TXO{txDat::Bit}
+newtype TXO = TXO{txDat::Bit} deriving (Eq,Show)
 
 txS :: HiddenClockResetEnable dom => Word16 -> Signal dom TXI -> Signal dom TXO
 txS baud = mealy txT $ TX 0 baud Nothing 0
