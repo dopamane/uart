@@ -30,6 +30,10 @@ main = defaultMain $ testGroup "Hardware.UART"
       (TX 4 624 (Just 0) 101 True, TXO 0 True False)
     ,testCase"clearflag" $ txT (TX 2 624 (Just 1) 33 True) (TXI Nothing True Nothing) @?=
       (TX 2 624 (Just 1) 34 False, TXO 1 True False)
+    ,testCase"setbaud" $ txT (TX 0 0 Nothing 0 False) (TXI Nothing False$Just 624) @?=
+      (TX 0 624 Nothing 0 False,TXO 1 False True)
+    ,testCase"setBaudRst" $ txT (TX 2 1248 (Just 0) 33 False) (TXI Nothing False$Just 624) @?=
+      (TX 2 624 Nothing 33 False,TXO 0 False False)
     ]
   , testGroup "RX"
     [testCase "idleidle" $ rxT (RX RXIdle 0 624 0 (replicate d8 0) False False) (RXI 1 False False Nothing) @?=
