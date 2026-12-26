@@ -52,7 +52,7 @@ data RX=RX{rxFsm::RXFsm,rxIdx::Index 8,rxBaud::Word16,rxCtr::Word16
   ,rxBuf::Vec 8 Bit,rxStrtFlg::Bool,rxStpFlg::Bool} deriving (Eq,Generic,NFDataX,Show)
 data RXFsm=RXIdle|RXStart|RXRecv|RXStop deriving (Eq,Generic,NFDataX,Show)
 -- | data bit,clear start flag,clear stop flag
-data RXI=RXI{rxDat::Bit,rxClrStrt::Bool,rxClrStp::Bool}deriving(Eq,Generic,NFDataX,Show)
+data RXI=RXI{rxDat::Bit,rxClrStrt::Bool,rxClrStp::Bool,rxBaudM::Maybe Word16}deriving(Eq,Generic,NFDataX,Show)
 -- | data word,start flag,stop flag
 data RXO=RXO{rxWrd::Maybe Word8,rxStrt::Bool,rxStp::Bool} deriving (Eq,Generic,NFDataX,Show)
 
@@ -60,27 +60,40 @@ rxS :: HiddenClockResetEnable dom => Word16 -> Signal dom RXI -> Signal dom RXO
 rxS baud = mealy rxT $ RX RXIdle 0 baud 0 (replicate d8 0) False False
 
 rxT :: RX -> RXI -> (RX,RXO)
-rxT s@RX{rxFsm=RXIdle} i
-  | rxDat i == low = (s{rxFsm=RXStart,rxCtr=1,rxStrtFlg=startFlag s i,rxStpFlg=stopFlag s i},rxoNone s)
-  | otherwise = (s{rxStrtFlg=startFlag s i,rxStpFlg=stopFlag s i},rxoNone s)
-rxT s@RX{rxFsm=RXStart} i
-  | rxDat i /= low = (s{rxFsm=RXIdle,rxStrtFlg=not$rxClrStrt i,rxStpFlg=stopFlag s i},rxoNone s) -- false start
-  | rxCtr s /= rxBaud s`div`2 = (s{rxCtr=rxCtr s+1,rxStrtFlg=startFlag s i,rxStpFlg=stopFlag s i},rxoNone s)
-  | otherwise = (s{rxFsm=RXRecv,rxIdx=0,rxCtr=0,rxStrtFlg=startFlag s i,rxStpFlg=stopFlag s i},rxoNone s)
-rxT s@RX{rxFsm=RXRecv} i
-  | rxCtr s/=rxBaud s=(s{rxCtr=rxCtr s+1,rxStrtFlg=startFlag s i,rxStpFlg=stopFlag s i},rxoNone s)
-  | rxIdx s/=maxBound=(s{rxIdx=rxIdx s+1,rxCtr=0,rxBuf=rxDat i+>>rxBuf s,rxStrtFlg=startFlag s i,rxStpFlg=stopFlag s i},rxoNone s)
-  | otherwise=(s{rxFsm=RXStop,rxCtr=0,rxBuf=rxDat i+>>rxBuf s,rxStrtFlg=startFlag s i,rxStpFlg=stopFlag s i},rxoNone s)
-rxT s@RX{rxFsm=RXStop} i
-  | rxCtr s/=rxBaud s=(s{rxCtr=rxCtr s+1,rxStrtFlg=startFlag s i,rxStpFlg=stopFlag s i},rxoNone s)
-  | rxDat i /= high = (s{rxFsm=RXIdle,rxStrtFlg=startFlag s i,rxStpFlg=not$rxClrStp i},rxoNone s) -- invalid stop
-  | otherwise = (s{rxFsm=RXIdle,rxStrtFlg=startFlag s i,rxStpFlg=stopFlag s i},RXO (Just$unpack$v2bv$rxBuf s) (rxStrtFlg s)$rxStpFlg s)
+rxT s i = (rxFsmT s' i,rxO s i)
+  where
+    s' = rxClearStopFlag i $ rxClearStartFlag i s
 
-startFlag :: RX -> RXI -> Bool
-startFlag s i = not (rxClrStrt i) && rxStrtFlg s
+rxFsmT :: RX -> RXI -> RX
+rxFsmT s@RX{rxFsm=RXIdle} i
+  | rxDat i == low = s{rxFsm=RXStart,rxCtr=1,rxBaud=baud}
+  | otherwise = s{rxBaud=baud}
+  where
+    baud=fromMaybe (rxBaud s) $ rxBaudM i
+rxFsmT s RXI{rxBaudM=Just b}=s{rxFsm=RXIdle,rxBaud=b} -- baud reset
+rxFsmT s@RX{rxFsm=RXStart} i
+  | rxDat i /= low = s{rxFsm=RXIdle} -- false start
+  | rxCtr s /= rxBaud s`div`2 = s{rxCtr=rxCtr s+1}
+  | otherwise = s{rxFsm=RXRecv,rxIdx=0,rxCtr=0}
+rxFsmT s@RX{rxFsm=RXRecv} i
+  | rxCtr s/=rxBaud s=s{rxCtr=rxCtr s+1}
+  | rxIdx s/=maxBound=s{rxIdx=rxIdx s+1,rxCtr=0,rxBuf=rxDat i+>>rxBuf s}
+  | otherwise=s{rxFsm=RXStop,rxCtr=0,rxBuf=rxDat i+>>rxBuf s}
+rxFsmT s@RX{rxFsm=RXStop} i
+  | rxCtr s/=rxBaud s=s{rxCtr=rxCtr s+1}
+  | rxDat i /= high = s{rxFsm=RXIdle} -- invalid stop
+  | otherwise = s{rxFsm=RXIdle}
 
-stopFlag :: RX -> RXI -> Bool
-stopFlag s i = not (rxClrStp i)&&rxStpFlg s
+rxClearStartFlag :: RXI -> RX -> RX
+rxClearStartFlag i s@RX{rxFsm=RXStart} | rxDat i/=low=s{rxStrtFlg=not$rxClrStrt i}
+rxClearStartFlag i s = s{rxStrtFlg=not (rxClrStrt i) && rxStrtFlg s}
 
-rxoNone :: RX -> RXO
-rxoNone s = RXO Nothing (rxStrtFlg s)$rxStpFlg s
+rxClearStopFlag :: RXI -> RX -> RX
+rxClearStopFlag i s@RX{rxFsm=RXStop} | rxCtr s==rxBaud s && rxDat i/=high=
+  s{rxStpFlg=not$rxClrStp i}
+rxClearStopFlag i s =s{rxStpFlg=not (rxClrStp i)&&rxStpFlg s}
+
+rxO :: RX -> RXI -> RXO
+rxO s@RX{rxFsm=RXStop} i | rxCtr s==rxBaud s && rxDat i==high =
+  RXO (Just$unpack$v2bv$rxBuf s) (rxStrtFlg s)$rxStpFlg s
+rxO s _ = RXO Nothing (rxStrtFlg s)$rxStpFlg s
