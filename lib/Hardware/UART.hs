@@ -62,7 +62,7 @@ rxS baud = mealy rxT $ RX RXIdle 0 baud 0 (replicate d8 0) False False
 rxT :: RX -> RXI -> (RX,RXO)
 rxT s i = (rxFsmT s' i,rxO s i)
   where
-    s' = rxClearStopFlag i $ rxClearStartFlag i s
+    s' = setStopFlag i $ setStartFlag i s
 
 rxFsmT :: RX -> RXI -> RX
 rxFsmT s@RX{rxFsm=RXIdle} i
@@ -79,19 +79,18 @@ rxFsmT s@RX{rxFsm=RXRecv} i
   | rxCtr s/=rxBaud s=s{rxCtr=rxCtr s+1}
   | rxIdx s/=maxBound=s{rxIdx=rxIdx s+1,rxCtr=0,rxBuf=rxDat i+>>rxBuf s}
   | otherwise=s{rxFsm=RXStop,rxCtr=0,rxBuf=rxDat i+>>rxBuf s}
-rxFsmT s@RX{rxFsm=RXStop} i
+rxFsmT s@RX{rxFsm=RXStop} _
   | rxCtr s/=rxBaud s=s{rxCtr=rxCtr s+1}
-  | rxDat i /= high = s{rxFsm=RXIdle} -- invalid stop
   | otherwise = s{rxFsm=RXIdle}
 
-rxClearStartFlag :: RXI -> RX -> RX
-rxClearStartFlag i s@RX{rxFsm=RXStart} | rxDat i/=low=s{rxStrtFlg=not$rxClrStrt i}
-rxClearStartFlag i s = s{rxStrtFlg=not (rxClrStrt i) && rxStrtFlg s}
+setStartFlag :: RXI -> RX -> RX
+setStartFlag i s@RX{rxFsm=RXStart} | rxDat i/=low=s{rxStrtFlg=not$rxClrStrt i} -- false start
+setStartFlag i s = s{rxStrtFlg=not (rxClrStrt i) && rxStrtFlg s}
 
-rxClearStopFlag :: RXI -> RX -> RX
-rxClearStopFlag i s@RX{rxFsm=RXStop} | rxCtr s==rxBaud s && rxDat i/=high=
+setStopFlag :: RXI -> RX -> RX
+setStopFlag i s@RX{rxFsm=RXStop} | rxCtr s==rxBaud s && rxDat i/=high= -- invalid stop
   s{rxStpFlg=not$rxClrStp i}
-rxClearStopFlag i s =s{rxStpFlg=not (rxClrStp i)&&rxStpFlg s}
+setStopFlag i s =s{rxStpFlg=not (rxClrStp i)&&rxStpFlg s}
 
 rxO :: RX -> RXI -> RXO
 rxO s@RX{rxFsm=RXStop} i | rxCtr s==rxBaud s && rxDat i==high =
