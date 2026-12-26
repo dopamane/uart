@@ -12,11 +12,14 @@ import Data.Maybe
 import Data.Word
 
 type UARTI=(TXI,RXI)
-type UARTO=(TXO,RXO)
+-- | txFlag overflow, rxStart flag false start, rxStop flag invalid stop
+data UARTO=UARTO{txBit::Bit,txFlag::Bool,txReady::Bool,rxWord::Maybe Word8
+  ,rxStart::Bool,rxStop::Bool} deriving (Eq,Generic,NFDataX,Show)
 
 -- | uart transceiver with baud
 uart :: HiddenClockResetEnable dom => Word16 -> Signal dom UARTI -> Signal dom UARTO
-uart baud i = (,) <$> txo <*> rxo
+uart baud i = UARTO<$>fmap txDat txo<*>fmap txOvr txo<*>fmap txRdy txo
+  <*>fmap rxWrd rxo<*>fmap rxStrt rxo<*>fmap rxStp rxo
   where
     txo = txS baud $ fst <$> i
     rxo = rxS baud $ snd <$> i
