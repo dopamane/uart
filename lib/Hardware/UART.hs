@@ -4,14 +4,16 @@
 {-# LANGUAGE NoImplicitPrelude #-}
 
 -- | [UART](https://en.wikipedia.org/wiki/Universal_asynchronous_receiver-transmitter)
-module Hardware.UART (UARTI,UARTO,uart,TX(..),TXI(..),TXO(..),txS,txT
+module Hardware.UART (UARTI(..),UARTO(..),uart,TX(..),TXI(..),TXO(..),txS,txT
   ,RX(..),RXFsm(..),RXI(..),RXO(..),rxS,rxT) where
 
 import Clash.Prelude
 import Data.Maybe
 import Data.Word
 
-type UARTI=(TXI,RXI)
+-- | txClear overflow, baudM set rate, rxClearStart flag, rxClearStop flag
+data UARTI=UARTI{txWord::Maybe Word8,txClear::Bool,baudM::Maybe Word16
+  ,rxBit::Bit,rxClearStart::Bool,rxClearStop::Bool}deriving(Eq,Generic,NFDataX,Show)
 -- | txFlag overflow, rxStart flag false start, rxStop flag invalid stop
 data UARTO=UARTO{txBit::Bit,txFlag::Bool,txReady::Bool,rxWord::Maybe Word8
   ,rxStart::Bool,rxStop::Bool} deriving (Eq,Generic,NFDataX,Show)
@@ -21,8 +23,9 @@ uart :: HiddenClockResetEnable dom => Word16 -> Signal dom UARTI -> Signal dom U
 uart baud i = UARTO<$>fmap txDat txo<*>fmap txOvr txo<*>fmap txRdy txo
   <*>fmap rxWrd rxo<*>fmap rxStrt rxo<*>fmap rxStp rxo
   where
-    txo = txS baud $ fst <$> i
-    rxo = rxS baud $ snd <$> i
+    txo = txS baud$TXI<$>txWord`fmap`i<*>txClear`fmap`i<*>baudM`fmap`i
+    rxo = rxS baud$RXI<$>rxBit`fmap`i<*>rxClearStart`fmap`i<*>rxClearStop`fmap`i
+      <*>baudM`fmap`i
 
 data TX = TX{txIdx::Index 10,txBaud::Word16,txBuf::Maybe (BitVector 10),txCtr::Word16
   ,txDrp::Bool}
@@ -55,7 +58,8 @@ data RX=RX{rxFsm::RXFsm,rxIdx::Index 8,rxBaud::Word16,rxCtr::Word16
   ,rxBuf::Vec 8 Bit,rxStrtFlg::Bool,rxStpFlg::Bool} deriving (Eq,Generic,NFDataX,Show)
 data RXFsm=RXIdle|RXStart|RXRecv|RXStop deriving (Eq,Generic,NFDataX,Show)
 -- | data bit,clear start flag,clear stop flag
-data RXI=RXI{rxDat::Bit,rxClrStrt::Bool,rxClrStp::Bool,rxBaudM::Maybe Word16}deriving(Eq,Generic,NFDataX,Show)
+data RXI=RXI{rxDat::Bit,rxClrStrt::Bool,rxClrStp::Bool,rxBaudM::Maybe Word16}
+  deriving(Eq,Generic,NFDataX,Show)
 -- | data word,start flag,stop flag
 data RXO=RXO{rxWrd::Maybe Word8,rxStrt::Bool,rxStp::Bool} deriving (Eq,Generic,NFDataX,Show)
 
