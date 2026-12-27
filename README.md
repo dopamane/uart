@@ -6,4 +6,6 @@ dev
 
 ```
 cabal build
+cabal haddock
+cabal test
 ```
