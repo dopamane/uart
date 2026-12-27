@@ -31,8 +31,11 @@ executable uart
   ghc-options:      -Wall -O2 -threaded
   hs-source-dirs:   exe
   main-is:          Main.hs
+  other-modules:    Paths_uart
+  autogen-modules:  Paths_uart
   build-depends:
     base < 5,
+    optparse-applicative,
     uart
 
 test-suite test
